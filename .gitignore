@@ -1,0 +1,12 @@
+.env
+*.pem
+*.key
+.terraform/
+*.tfstate*
+__pycache__/
+.venv/
+node_modules/
+*.p12
+*.pfx
+kubeconfig
+results/

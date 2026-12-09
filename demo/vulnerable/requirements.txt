@@ -1,0 +1,4 @@
+flask>=3.0
+# FINDING (Trivy): CVE-2018-18074 (requests leaks the Authorization header on redirect).
+# Fixed in 2.20.0, so it is "fixable" and the gate blocks it.
+requests==2.19.1

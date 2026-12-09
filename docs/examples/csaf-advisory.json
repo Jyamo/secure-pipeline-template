@@ -1,0 +1,107 @@
+{
+  "document": {
+    "category": "csaf_security_advisory",
+    "csaf_version": "2.0",
+    "lang": "en",
+    "title": "Outdated requests library leaks Authorization header on redirect (sample advisory)",
+    "publisher": {
+      "category": "vendor",
+      "name": "secure-pipeline-template (sample publisher, not a real vendor)",
+      "namespace": "https://github.com/Jyamo/secure-pipeline-template"
+    },
+    "distribution": {
+      "tlp": { "label": "WHITE", "url": "https://www.first.org/tlp/" }
+    },
+    "notes": [
+      {
+        "category": "summary",
+        "title": "Summary",
+        "text": "SAMPLE DOCUMENT. It shows what a product-security advisory looks like in CSAF 2.0, using the deliberately vulnerable demo image in this repository. The product, versions and advisory ID are illustrative."
+      }
+    ],
+    "references": [
+      {
+        "category": "self",
+        "summary": "This advisory",
+        "url": "https://github.com/Jyamo/secure-pipeline-template/blob/main/docs/examples/csaf-advisory.json"
+      }
+    ],
+    "tracking": {
+      "id": "SPT-SA-2026-0001",
+      "status": "final",
+      "version": "1.0.0",
+      "initial_release_date": "2026-12-09T03:00:00.000Z",
+      "current_release_date": "2026-12-09T03:00:00.000Z",
+      "revision_history": [
+        {
+          "date": "2026-12-09T03:00:00.000Z",
+          "number": "1.0.0",
+          "summary": "Initial release"
+        }
+      ]
+    }
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "category": "vendor",
+        "name": "secure-pipeline-template (sample)",
+        "branches": [
+          {
+            "category": "product_name",
+            "name": "demo service image",
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "demo/vulnerable (intentionally insecure build)",
+                "product": {
+                  "name": "demo service image, demo/vulnerable",
+                  "product_id": "CSAFPID-0001"
+                }
+              },
+              {
+                "category": "product_version",
+                "name": "demo/fixed (v0.1.0)",
+                "product": {
+                  "name": "demo service image, demo/fixed v0.1.0",
+                  "product_id": "CSAFPID-0002"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2018-18074",
+      "title": "requests leaks the Authorization header when redirected to a different host",
+      "notes": [
+        {
+          "category": "description",
+          "title": "Description",
+          "text": "The vulnerable demo image bundles requests 2.19.1. That version can send an HTTP Authorization header to a different host after a redirect from HTTPS to HTTP, exposing credentials. It is fixed in requests 2.20.0."
+        }
+      ],
+      "product_status": {
+        "known_affected": ["CSAFPID-0001"],
+        "fixed": ["CSAFPID-0002"]
+      },
+      "remediations": [
+        {
+          "category": "vendor_fix",
+          "details": "Use the demo/fixed image, which ships requests 2.34.2. Or upgrade requests to 2.20.0 or later.",
+          "product_ids": ["CSAFPID-0001"]
+        }
+      ],
+      "references": [
+        {
+          "category": "external",
+          "summary": "CVE record",
+          "url": "https://nvd.nist.gov/vuln/detail/CVE-2018-18074"
+        }
+      ]
+    }
+  ]
+}

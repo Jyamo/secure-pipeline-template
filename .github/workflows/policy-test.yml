@@ -1,0 +1,41 @@
+# Runs the admission policy against a throwaway kind cluster. Only when the policy or this test
+# changes (path filter), so it isn't a required check: a required check that doesn't always run
+# would block unrelated PRs. It runs on main too.
+name: policy-test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - policy/**
+      - .github/workflows/policy-test.yml
+  push:
+    branches: [main]
+    paths:
+      - policy/**
+      - .github/workflows/policy-test.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # kind: pinned by version and checksum, like the other downloaded tools.
+      - name: Install kind
+        env:
+          VERSION: v0.33.0
+          SHA256: aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d
+        run: |
+          curl -fsSL -o kind "https://github.com/kubernetes-sigs/kind/releases/download/${VERSION}/kind-linux-amd64"
+          echo "${SHA256}  kind" | sha256sum --check --strict -
+          chmod +x kind && mkdir -p "$RUNNER_TEMP/bin" && mv kind "$RUNNER_TEMP/bin/"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Admission policy test
+        run: policy/test/run.sh

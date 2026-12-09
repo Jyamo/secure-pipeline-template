@@ -1,0 +1,252 @@
+# Reusable security scan: Semgrep (code), Checkov (IaC), Trivy (dependencies and image),
+# Gitleaks (secrets). Scanners only REPORT; the "gate" job decides what blocks (gate-policy.json).
+#
+# Template note: the scripts (scripts/) and gate-policy.json are read from the checked-out repo,
+# so use this repo as a template or copy those files with the workflow.
+name: security-scan
+
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: Directory to scan, relative to the repo root
+        type: string
+        default: "."
+      exclude:
+        description: Space-separated directory prefixes (relative to path) to skip
+        type: string
+        default: ""
+      semgrep-config:
+        description: Semgrep rules, a local directory or a registry pack such as p/python
+        type: string
+        required: true
+      dockerfile:
+        description: Optional Dockerfile to build and scan with Trivy
+        type: string
+        default: ""
+      mode:
+        description: "gate = fail on blocking findings; assert = fail unless the expected findings are caught"
+        type: string
+        default: gate
+      expected:
+        description: Expected-findings file (assert mode only)
+        type: string
+        default: ""
+      artifact-prefix:
+        description: Artifact name prefix. Must differ for each call within one workflow run
+        type: string
+        default: scan
+      scan-history:
+        description: On pull requests, also scan the commits added by the PR (catches a secret added then deleted)
+        type: boolean
+        default: false
+      upload-sarif:
+        description: Send SARIF to code scanning (best effort)
+        type: boolean
+        default: true
+      simulate-failure:
+        description: >-
+          SELF-TEST ONLY (gate-selftest.yml). Name of one scanner job (semgrep, checkov, trivy or
+          gitleaks) that exits 1 before scanning, to prove the gate fails closed. Leave empty.
+        type: string
+        default: ""
+
+# Least privilege: read-only by default. Only upload-sarif asks for more, on its own job.
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Simulate a scanner crash (self-test only)
+        if: ${{ inputs.simulate-failure == 'semgrep' }}
+        run: |
+          echo "::error::simulated crash of the semgrep job (gate-selftest)"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r tooling/semgrep/requirements.txt
+      - name: Scan
+        env:
+          SCAN_PATH: ${{ inputs.path }}
+          EXCLUDE: ${{ inputs.exclude }}
+          SEMGREP_CONFIG: ${{ inputs.semgrep-config }}
+          RESULTS: ${{ github.workspace }}/results
+        run: scripts/scan.sh semgrep
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-semgrep
+          path: results/
+          retention-days: 7
+
+  checkov:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Simulate a scanner crash (self-test only)
+        if: ${{ inputs.simulate-failure == 'checkov' }}
+        run: |
+          echo "::error::simulated crash of the checkov job (gate-selftest)"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install -r tooling/checkov/requirements.txt
+      - name: Scan
+        env:
+          SCAN_PATH: ${{ inputs.path }}
+          EXCLUDE: ${{ inputs.exclude }}
+          RESULTS: ${{ github.workspace }}/results
+        run: scripts/scan.sh checkov
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-checkov
+          path: results/
+          retention-days: 7
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Simulate a scanner crash (self-test only)
+        if: ${{ inputs.simulate-failure == 'trivy' }}
+        run: |
+          echo "::error::simulated crash of the trivy job (gate-selftest)"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A downloaded binary is pinned by version AND checksum (copied from the project's
+      # published checksums file). Bump both together when updating.
+      - name: Install Trivy
+        env:
+          VERSION: "0.77.0"
+          SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        run: |
+          curl -fsSL -o trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/trivy_${VERSION}_Linux-64bit.tar.gz"
+          echo "${SHA256}  trivy.tgz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/bin" && tar xzf trivy.tgz -C "$RUNNER_TEMP/bin" trivy
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Scan
+        env:
+          SCAN_PATH: ${{ inputs.path }}
+          EXCLUDE: ${{ inputs.exclude }}
+          DOCKERFILE: ${{ inputs.dockerfile }}
+          RESULTS: ${{ github.workspace }}/results
+          # Pull the vulnerability DB from Google's mirror of Aqua's DB image, which avoids the
+          # anonymous pull rate limits on ghcr.io.
+          TRIVY_DB_REPOSITORY: mirror.gcr.io/aquasec/trivy-db:2
+        run: scripts/scan.sh trivy
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-trivy
+          path: results/
+          retention-days: 7
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Simulate a scanner crash (self-test only)
+        if: ${{ inputs.simulate-failure == 'gitleaks' }}
+        run: |
+          echo "::error::simulated crash of the gitleaks job (gate-selftest)"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # full history, needed to scan the commits a PR adds
+      - name: Install Gitleaks
+        env:
+          VERSION: "8.30.1"
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  gitleaks.tgz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/bin" && tar xzf gitleaks.tgz -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Scan
+        env:
+          SCAN_PATH: ${{ inputs.path }}
+          EXCLUDE: ${{ inputs.exclude }}
+          RESULTS: ${{ github.workspace }}/results
+          # On a PR, also scan the commits it adds (base..merge commit), so a secret that is added
+          # and then deleted inside the same PR is still caught. Empty means skip.
+          HISTORY_RANGE: ${{ inputs.scan-history && github.event_name == 'pull_request' && format('origin/{0}..HEAD', github.base_ref) || '' }}
+        run: scripts/scan.sh gitleaks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-gitleaks
+          path: results/
+          retention-days: 7
+
+  # IMPORTANT: a job whose dependency failed is SKIPPED, and a skipped required check counts as
+  # passing for branch protection. So a crashed scanner would turn the gate green. To prevent
+  # that, the gate always runs (!cancelled()) and its first step fails unless every scanner job
+  # reports "success". Do not remove this step. See docs/gate-policy.md.
+  gate:
+    needs: [semgrep, checkov, trivy, gitleaks]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every scanner job succeeded
+        env:
+          SEMGREP: ${{ needs.semgrep.result }}
+          CHECKOV: ${{ needs.checkov.result }}
+          TRIVY: ${{ needs.trivy.result }}
+          GITLEAKS: ${{ needs.gitleaks.result }}
+        run: |
+          bad=0
+          for pair in "semgrep=$SEMGREP" "checkov=$CHECKOV" "trivy=$TRIVY" "gitleaks=$GITLEAKS"; do
+            if [ "${pair#*=}" != "success" ]; then echo "::error::scanner job ${pair%=*} ended as '${pair#*=}', not 'success'"; bad=1; fi
+          done
+          exit $bad
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ inputs.artifact-prefix }}-*
+          merge-multiple: true
+          path: results
+      - name: Decide
+        env:
+          MODE: ${{ inputs.mode }}
+          EXPECTED: ${{ inputs.expected }}
+        run: |
+          if [ "$MODE" = "assert" ]; then
+            python3 scripts/gate.py --results results --policy gate-policy.json --expect "$EXPECTED"
+          else
+            python3 scripts/gate.py --results results --policy gate-policy.json
+          fi
+
+  # Best effort: code scanning on a private repo needs GitHub Advanced Security. If the upload is
+  # refused, this job is allowed to fail and the gate above is unaffected.
+  upload-sarif:
+    needs: [semgrep, checkov, trivy, gitleaks]
+    if: ${{ !cancelled() && inputs.upload-sarif }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [semgrep, checkov, trivy, gitleaks]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact-prefix }}-${{ matrix.tool }}
+          path: results
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        continue-on-error: true
+        with:
+          sarif_file: results/${{ matrix.tool }}.sarif
+          category: ${{ matrix.tool }}

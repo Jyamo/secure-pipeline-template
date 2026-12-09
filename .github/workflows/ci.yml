@@ -1,0 +1,110 @@
+name: ci
+
+# pull_request (never pull_request_target): fork code runs with a read-only token and no secrets.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Cancel superseded PR runs, but never a run on main: that could kill a publish half-way.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest discover tests -v
+      - name: Test the fixed demo app
+        run: |
+          pip install -r demo/fixed/requirements.txt
+          python3 -m unittest discover -s demo/fixed -v
+
+  # Gate this repo's own code. The deliberately vulnerable demo is excluded, so main stays green.
+  scan-repo:
+    uses: ./.github/workflows/security-scan.yml
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    with:
+      artifact-prefix: repo
+      exclude: demo/vulnerable
+      semgrep-config: p/python
+      scan-history: true
+
+  # Prove the scanners still work: run them on the vulnerable demo and FAIL if any known
+  # finding is missing. Without this, a broken scanner would look like a clean repo.
+  scanners-catch-known-findings:
+    uses: ./.github/workflows/security-scan.yml
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    with:
+      artifact-prefix: demo
+      path: demo/vulnerable
+      semgrep-config: semgrep-rules
+      dockerfile: demo/vulnerable/Dockerfile
+      mode: assert
+      expected: demo/vulnerable/expected-findings.json
+      upload-sarif: false
+
+  # The fixed demo must pass the real gate (not assert mode): this is the "fail, then pass" story.
+  scan-fixed:
+    uses: ./.github/workflows/security-scan.yml
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    with:
+      artifact-prefix: fixed
+      path: demo/fixed
+      semgrep-config: semgrep-rules p/python
+      dockerfile: demo/fixed/Dockerfile
+      upload-sarif: false
+
+  # Publish only from main, never from a pull request, and only after every check above passed.
+  publish:
+    needs: [unit-tests, scan-repo, scanners-catch-known-findings, scan-fixed]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    uses: ./.github/workflows/build-image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # ceiling for the optional sign job; the build job doesn't get it
+    with:
+      context: demo/fixed
+      image-name: demo-fixed
+      # OFF unless the repo variable ENABLE_SIGNING is exactly "true". See docs/signing.md.
+      sign: ${{ vars.ENABLE_SIGNING == 'true' }}
+
+  # SLSA build provenance, from the official generator. Same switch as signing: it also writes to
+  # public Rekor. The generator must be referenced by tag, not by SHA (its docs and its own
+  # verification require this), so it is the one deliberate exception to SHA pinning.
+  provenance:
+    needs: publish
+    if: ${{ vars.ENABLE_SIGNING == 'true' }}
+    permissions:
+      actions: read
+      id-token: write
+      packages: write
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0
+    with:
+      image: ${{ needs.publish.outputs.image }}
+      digest: ${{ needs.publish.outputs.digest }}
+      registry-username: ${{ github.actor }}
+    secrets:
+      registry-password: ${{ secrets.GITHUB_TOKEN }}

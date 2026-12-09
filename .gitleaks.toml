@@ -1,0 +1,7 @@
+# Used by the pre-commit hook. CI builds its own config from the workflow's `exclude` input.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Deliberately vulnerable demo: contains a published example key on purpose"
+paths = ['''^demo/vulnerable/''']

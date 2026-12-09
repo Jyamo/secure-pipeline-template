@@ -1,0 +1,15 @@
+rules:
+  - id: demo.sqli-string-formatting
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL built with an f-string, .format() or % from a variable. Use a parameterized
+      query: db.execute("... WHERE name = ?", (name,))
+    metadata:
+      confidence: HIGH
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+    pattern-either:
+      - pattern: $DB.execute(f"...{$X}...")
+      - pattern: $DB.execute("...".format(...))
+      - pattern: $DB.execute("..." % ...)

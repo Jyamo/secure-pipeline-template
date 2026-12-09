@@ -1,0 +1,56 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/Jyamo/secure-pipeline-template/supply-chain/vex.openvex.json",
+  "author": "James Musiitwa (personal project, sample document)",
+  "role": "Document Creator",
+  "timestamp": "2026-12-09T03:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "CVE-2018-18074"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/demo-fixed@sha256%3A1c930f6b7dc37ac173d205c91c1f9bb1bdcda4c2593412b986776300d1d003d9?repository_url=ghcr.io%2Fjyamo%2Fsecure-pipeline-template%2Fdemo-fixed",
+          "subcomponents": [
+            {
+              "@id": "pkg:pypi/requests@2.34.2"
+            }
+          ]
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "The vulnerable demo pins requests 2.19.1. This image ships requests 2.34.2, which includes the fix (first fixed in 2.20.0)."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-76642"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/demo-fixed@sha256%3A1c930f6b7dc37ac173d205c91c1f9bb1bdcda4c2593412b986776300d1d003d9?repository_url=ghcr.io%2Fjyamo%2Fsecure-pipeline-template%2Fdemo-fixed"
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "Reported by Trivy against this digest in several util-linux packages. Not yet analysed, so no exploitability claim is made."
+    },
+    {
+      "vulnerability": {
+        "name": "CVE-2026-54369"
+      },
+      "products": [
+        {
+          "@id": "pkg:oci/demo-fixed@sha256%3A1c930f6b7dc37ac173d205c91c1f9bb1bdcda4c2593412b986776300d1d003d9?repository_url=ghcr.io%2Fjyamo%2Fsecure-pipeline-template%2Fdemo-fixed",
+          "subcomponents": [
+            {
+              "@id": "pkg:deb/debian/libacl1"
+            }
+          ]
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "Reported by Trivy against this digest in libacl1. Not yet analysed, so no exploitability claim is made."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "expected": [
+    { "scanner": "semgrep",     "id": "demo.sqli-string-formatting", "note": "SQL injection via f-string in app.py" },
+    { "scanner": "checkov",     "id": "CKV_AWS_24",                  "note": "SSH open to 0.0.0.0/0 in infra/main.tf" },
+    { "scanner": "checkov",     "id": "CKV_DOCKER_3",                "note": "container runs as root (Dockerfile)" },
+    { "scanner": "trivy",       "id": "CVE-2018-18074",              "note": "requests 2.19.1 leaks auth header; fixed in 2.20.0" },
+    { "scanner": "trivy-image", "id": "CVE-2018-18074",              "note": "same CVE found inside the built image" },
+    { "scanner": "gitleaks",    "id": "stripe-access-token",         "note": "documented Stripe example key in config.py" }
+  ]
+}
