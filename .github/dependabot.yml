@@ -1,0 +1,50 @@
+# Keeps pinned action SHAs, pre-commit hooks and scanner versions current.
+# Dependabot rewrites the SHA and the version comment together.
+# The 7-day cooldown waits a week after a release before proposing it, which gives time
+# for a compromised release to be noticed and pulled. Security updates ignore the cooldown.
+# demo/fixed is listed (its base image digest and dependencies should stay patched).
+# Not listed on purpose: demo/vulnerable (its old dependency is the point of the demo).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: pip
+    directories:
+      - /tooling/semgrep
+      - /tooling/checkov
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker
+    directory: /demo/fixed
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    # Stay on Python 3.12: take digest refreshes and patch updates, but not a new minor or major
+    # (3.13). A language upgrade is a deliberate change, made by hand with its own testing.
+    ignore:
+      - dependency-name: python
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
+  - package-ecosystem: pip
+    directory: /demo/fixed
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

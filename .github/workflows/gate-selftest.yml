@@ -1,0 +1,76 @@
+# Self-test: prove the gate FAILS CLOSED when a scanner crashes.
+#
+# It calls the real reusable workflow (security-scan.yml) with simulate-failure: semgrep, which makes
+# the semgrep job exit 1 before scanning. A correct gate then fails. The checker job passes only if
+# the gate job failed in its "every scanner must be success" step. If someone removes that logic (or
+# the `if: !cancelled()` that lets the gate run after a crash), the gate is skipped or green, and
+# the checker goes red.
+#
+# THE RED JOB BELOW IS EXPECTED. A job that calls a reusable workflow can't use continue-on-error,
+# so "expected-failure: scanner crash" always shows red. The job that matters is
+# "assert: gate failed closed", which is green when everything is healthy.
+# Do not make either a required check. See docs/gate-policy.md.
+name: gate-selftest
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/security-scan.yml
+      - .github/workflows/gate-selftest.yml
+      - scripts/gate.py
+      - scripts/check_gate_selftest.py
+  schedule:
+    - cron: "23 4 * * 1" # weekly, Monday
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-selftest-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scan-crash:
+    name: "expected-failure: scanner crash"
+    # Same ceiling as ci.yml: a caller must grant what the called workflow's jobs ask for.
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/security-scan.yml
+    with:
+      artifact-prefix: selftest
+      path: demo/fixed
+      semgrep-config: semgrep-rules
+      upload-sarif: false
+      simulate-failure: semgrep
+
+  check:
+    name: "assert: gate failed closed"
+    needs: scan-crash
+    if: ${{ always() }} # run even though scan-crash failed (that is the point)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # list this run's jobs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the gate failed closed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          SCAN_RESULT: ${{ needs.scan-crash.result }}
+        run: |
+          # The called workflow's jobs finish before this one starts, but give the API a moment.
+          for i in 1 2 3 4 5; do
+            gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" > jobs.json
+            if python3 -c "import json,sys; j=json.load(open('jobs.json'))['jobs']; sys.exit(0 if any(x['name'].endswith('/ gate') and x['conclusion'] for x in j) else 1)"; then break; fi
+            sleep 5
+          done
+          python3 scripts/check_gate_selftest.py --scan-result "$SCAN_RESULT" --jobs jobs.json \
+            --prefix "expected-failure: scanner crash"

@@ -1,0 +1,158 @@
+# Reusable: build the image, push it to GHCR, generate a CycloneDX SBOM, and (only when enabled)
+# sign it and attach the SBOM as a signed attestation.
+#
+# Signing is OFF by default. Keyless signing writes the repository name and workflow identity to
+# the PUBLIC Rekor transparency log, and it can't be taken back. Turn it on only when the repo is
+# public and you've decided that's fine: see docs/signing.md.
+name: build-image
+
+on:
+  workflow_call:
+    inputs:
+      context:
+        description: Directory containing the Dockerfile
+        type: string
+        required: true
+      image-name:
+        description: Image name under ghcr.io/<owner>/<repo>/
+        type: string
+        required: true
+      sign:
+        description: Sign the image and attest the SBOM with Cosign keyless (writes to public Rekor)
+        type: boolean
+        default: false
+    outputs:
+      image:
+        description: Image name without tag or digest
+        value: ${{ jobs.build.outputs.image }}
+      digest:
+        description: Image digest (sha256:...)
+        value: ${{ jobs.build.outputs.digest }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Only this job can write packages. It cannot mint an OIDC token.
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      - name: Build and push
+        id: push
+        env:
+          CONTEXT: ${{ inputs.context }}
+          IMAGE_NAME: ${{ inputs.image-name }}
+        run: |
+          # Registry names must be lower case; "Jyamo" is not.
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/${IMAGE_NAME}"
+          docker build -t "$image:${GITHUB_SHA::12}" "$CONTEXT"
+          docker push "$image:${GITHUB_SHA::12}"
+          # The digest is what identifies the image. Tags can move; digests can't.
+          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$image:${GITHUB_SHA::12}")
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "digest=${ref#*@}" >> "$GITHUB_OUTPUT"
+
+      # Scan the image we just pushed, by digest, BEFORE it gets an SBOM or a signature. The image
+      # that scan-fixed checked is a different build (apt-get upgrade makes rebuilds differ), so
+      # this is the scan that counts. Same Trivy pin, mirror DB and policy as security-scan.yml.
+      # Keep the Trivy version and checksum in sync with that file (tests/test_pins.py checks).
+      - name: Install Trivy
+        env:
+          VERSION: "0.77.0"
+          SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        run: |
+          curl -fsSL -o trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/trivy_${VERSION}_Linux-64bit.tar.gz"
+          echo "${SHA256}  trivy.tgz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/bin" && tar xzf trivy.tgz -C "$RUNNER_TEMP/bin" trivy
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Scan the pushed image
+        env:
+          IMAGE_REF: ${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}
+          RESULTS: ${{ github.workspace }}/image-scan
+          TRIVY_DB_REPOSITORY: mirror.gcr.io/aquasec/trivy-db:2
+        run: scripts/scan.sh trivy-image
+
+      - name: Gate on the pushed image
+        run: python3 scripts/gate.py --results image-scan --policy gate-policy.json --image-only
+
+      # Pinned by version and checksum, like Trivy and Gitleaks.
+      - name: Install Syft
+        env:
+          VERSION: "1.57.2"
+          SHA256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+        run: |
+          curl -fsSL -o syft.tgz "https://github.com/anchore/syft/releases/download/v${VERSION}/syft_${VERSION}_linux_amd64.tar.gz"
+          echo "${SHA256}  syft.tgz" | sha256sum --check --strict -
+          mkdir -p "$RUNNER_TEMP/bin" && tar xzf syft.tgz -C "$RUNNER_TEMP/bin" syft
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Generate SBOM (CycloneDX)
+        env:
+          IMAGE: ${{ steps.push.outputs.image }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: syft "${IMAGE}@${DIGEST}" -o cyclonedx-json=sbom.cdx.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 30
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: image-scan
+          path: image-scan/
+          retention-days: 30
+
+  # Skipped unless signing is switched on. id-token: write lives ONLY here: it lets this job
+  # request a short-lived identity certificate from Sigstore for this exact workflow run.
+  sign:
+    needs: build
+    if: ${{ inputs.sign }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # cosign pushes the signature and attestation next to the image
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom-cyclonedx
+      - name: Install Cosign
+        env:
+          VERSION: v3.1.6
+          SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+        run: |
+          curl -fsSL -o cosign "https://github.com/sigstore/cosign/releases/download/${VERSION}/cosign-linux-amd64"
+          echo "${SHA256}  cosign" | sha256sum --check --strict -
+          chmod +x cosign && mkdir -p "$RUNNER_TEMP/bin" && mv cosign "$RUNNER_TEMP/bin/"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Sign the image and attest the SBOM
+        env:
+          REF: ${{ needs.build.outputs.image }}@${{ needs.build.outputs.digest }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$REF"

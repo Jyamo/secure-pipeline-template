@@ -1,0 +1,17 @@
+{
+  "semgrep": { "severity": ["ERROR"], "confidence": ["HIGH"] },
+  "checkov": {
+    "block": {
+      "CKV_AWS_24": "Restrict SSH (22) ingress to a known CIDR or use SSM Session Manager.",
+      "CKV_AWS_25": "Restrict RDP (3389) ingress to a known CIDR or use SSM Session Manager.",
+      "CKV_AWS_260": "Restrict HTTP (80) ingress, or redirect to HTTPS behind a load balancer.",
+      "CKV_AWS_53": "Set block_public_acls = true on the bucket's public access block.",
+      "CKV_AWS_54": "Set block_public_policy = true on the bucket's public access block.",
+      "CKV_AWS_55": "Set ignore_public_acls = true on the bucket's public access block.",
+      "CKV_AWS_56": "Set restrict_public_buckets = true on the bucket's public access block.",
+      "CKV_DOCKER_3": "Add a non-root user: RUN useradd -r app, then USER app, before CMD."
+    }
+  },
+  "trivy": { "severity": ["HIGH", "CRITICAL"], "require_fix": true },
+  "gitleaks": { "block_all": true }
+}

@@ -1,0 +1,73 @@
+# Admission policy: refuse to run the demo image unless it was built, and attested, by the right
+# workflows. Kyverno 1.20 API (ImageValidatingPolicy); the older ClusterPolicy `verifyImages` was
+# removed in Kyverno 1.20.
+#
+# Two independent checks, two different signers (see docs/admission-policy.md):
+#   1. the image SIGNATURE must come from OUR workflow (build-image.yml on main)
+#   2. the SLSA PROVENANCE must come from the SLSA GENERATOR's workflow, and must describe a
+#      build of THIS repo
+# A signature alone isn't enough: the provenance must come from a separate builder whose signing
+# identity my build job can't impersonate.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: require-signed-demo-image
+spec:
+  webhookConfiguration:
+    timeoutSeconds: 30
+  failurePolicy: Fail # if verification can't run, deny; never fail open
+  validationActions:
+    - Deny
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  # Only images from this package are covered. Widen the glob to cover a whole registry path.
+  matchImageReferences:
+    - glob: ghcr.io/jyamo/secure-pipeline-template/demo-fixed*
+  validationConfigurations:
+    mutateDigest: true # rewrite tag -> digest so what was verified is what runs
+    verifyDigest: true
+    required: true # an image that matches must pass; "not found" is not a pass
+  attestors:
+    # Signer 1: our own build workflow.
+    - name: build
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/Jyamo/secure-pipeline-template/.github/workflows/build-image.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+    # Signer 2: the SLSA generator's reusable workflow, pinned to its release tag.
+    - name: slsa_generator
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@refs/tags/v2.1.0
+        ctlog:
+          url: https://rekor.sigstore.dev
+  attestations:
+    - name: provenance
+      intoto:
+        type: https://slsa.dev/provenance/v0.2 # what generator_container_slsa3.yml@v2.1.0 emits
+  validations:
+    # Check 1: signature identity. Every container, init container and ephemeral container.
+    - expression: >-
+        (images.containers + images.initContainers + images.ephemeralContainers)
+        .map(image, verifyImageSignatures(image, [attestors.build])).all(e, e > 0)
+      message: image is not signed by Jyamo/secure-pipeline-template build-image.yml on main
+    # Check 2a: provenance is signed by the SLSA generator, not by us.
+    - expression: >-
+        (images.containers + images.initContainers + images.ephemeralContainers)
+        .map(image, verifyAttestationSignatures(image, attestations.provenance, [attestors.slsa_generator])).all(e, e > 0)
+      message: image has no SLSA provenance signed by slsa-github-generator
+    # Check 2b: that provenance says it was built from this repository.
+    - expression: >-
+        (images.containers + images.initContainers + images.ephemeralContainers)
+        .map(image, extractPayload(image, attestations.provenance).predicate.invocation.configSource.uri
+        .startsWith('git+https://github.com/Jyamo/secure-pipeline-template@')).all(e, e)
+      message: SLSA provenance does not describe a build of Jyamo/secure-pipeline-template

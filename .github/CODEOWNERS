@@ -1,0 +1,14 @@
+# Every change needs a review from the owner. Branch protection enforces this
+# ("Require review from Code Owners"). See docs/REPO_SETTINGS.md.
+*                       @Jyamo
+
+# Paths that change what the pipeline trusts get called out explicitly,
+# so the intent survives if more owners are added later.
+/.github/               @Jyamo
+/policy/                @Jyamo
+/gate-policy.json       @Jyamo
+/scripts/               @Jyamo
+/semgrep-rules/         @Jyamo
+/demo/                  @Jyamo
+/SECURITY.md            @Jyamo
+/NOTICE                 @Jyamo
