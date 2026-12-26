@@ -86,5 +86,10 @@ green because the repo is clean, and a silently broken scanner turns CI red.
 - Gitleaks scans the working tree on every run, plus the commits a pull request adds
   (`origin/<base>..HEAD`), so a secret added and deleted inside one PR is still caught. It does
   not rescan the whole repository history on each run.
+- The secret scan has no exceptions apart from the workflow's `exclude` input. A `.gitleaksignore`
+  file fails the scan and `gitleaks:allow` comments are ignored, because a PR could use either to
+  hide its own secret. The cost: a false positive has to be fixed in the code, not waved through.
+  The scan also fails if Gitleaks logs an error or the commit range is empty or unknown
+  ([`tests/test_scan_secrets.py`](../tests/test_scan_secrets.py)).
 - The gate trusts scanner JSON formats. Scanner upgrades go through Dependabot PRs, where this
   pipeline's own tests run.
