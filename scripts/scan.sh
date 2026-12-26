@@ -71,8 +71,11 @@ case "$TOOL" in
       exit 1
     fi
     log="$(mktemp)"
-    run_gitleaks() { # an inline "gitleaks:allow" comment must not hide a finding either
-      gitleaks "$@" --config "$conf" --ignore-gitleaks-allow --no-banner --no-color --exit-code 0 2>&1 | tee "$log"
+    # An inline "gitleaks:allow" comment must not hide a finding either. --redact keeps the secret
+    # itself out of the log and the reports, which are uploaded; gate.py needs only rule and file.
+    run_gitleaks() {
+      gitleaks "$@" --config "$conf" --ignore-gitleaks-allow --redact --no-banner --no-color --exit-code 0 2>&1 |
+        tee "$log"
       # When the git command it runs fails, Gitleaks only logs the error.
       if grep -qE '\b(ERR|FTL)\b' "$log"; then
         echo "refusing to pass: Gitleaks logged an error" >&2

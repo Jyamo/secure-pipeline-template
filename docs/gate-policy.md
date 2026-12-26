@@ -91,5 +91,7 @@ green because the repo is clean, and a silently broken scanner turns CI red.
   hide its own secret. The cost: a false positive has to be fixed in the code, not waved through.
   The scan also fails if Gitleaks logs an error or the commit range is empty or unknown
   ([`tests/test_scan_secrets.py`](../tests/test_scan_secrets.py)).
+- Gitleaks reports are redacted before they are uploaded: they give the rule, file, line and commit,
+  never the secret. The gate and the assert job match on the rule, so they don't need it.
 - The gate trusts scanner JSON formats. Scanner upgrades go through Dependabot PRs, where this
   pipeline's own tests run.

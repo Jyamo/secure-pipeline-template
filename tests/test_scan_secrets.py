@@ -70,6 +70,20 @@ class SecretScan(unittest.TestCase):
         self.assertEqual(self.leaks("gitleaks.json"), [])
         self.assertTrue(self.leaks("gitleaks-history.json"))
 
+    def test_secret_value_is_in_no_report_and_not_in_the_log(self):
+        """The reports are uploaded as artifacts, so they must not carry the secret itself."""
+        self.commit(LEAK)
+        done = self.scan(f"{self.base}..HEAD")
+        reports = ["gitleaks.json", "gitleaks.sarif", "gitleaks-history.json"]
+        self.assertEqual(sorted(os.listdir(self.results)), sorted(reports))
+        for name in reports:
+            with open(os.path.join(self.results, name), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertIn("stripe-access-token", text, name)  # the finding is there
+            self.assertIn("a.py", text, name)
+            self.assertNotIn(SECRET, text, name)
+        self.assertNotIn(SECRET, done.stdout + done.stderr)
+
     def test_secret_added_by_a_merge_commit_is_found(self):
         self.git("checkout", "-q", "-b", "side")
         self.commit("y = 1\n", "b.py")
