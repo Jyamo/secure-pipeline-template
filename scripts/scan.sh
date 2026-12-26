@@ -64,14 +64,37 @@ case "$TOOL" in
       { echo '[[allowlists]]'; echo 'paths = ['
         for d in $EXCLUDE; do echo "  '''^${d%/}/'''," ; done; echo ']'; } >> "$conf"
     fi
+    # Gitleaks says "no leaks" and exits 0 in several cases where it did not really look. The
+    # guards below close them; tests/test_scan_secrets.py covers each one.
+    if [ -e .gitleaksignore ]; then # always honoured, with no option to turn it off
+      echo "refusing to scan: .gitleaksignore can hide findings" >&2
+      exit 1
+    fi
+    log="$(mktemp)"
+    # An inline "gitleaks:allow" comment must not hide a finding either. --redact keeps the secret
+    # itself out of the log and the reports, which are uploaded; gate.py needs only rule and file.
+    run_gitleaks() {
+      gitleaks "$@" --config "$conf" --ignore-gitleaks-allow --redact --no-banner --no-color --exit-code 0 2>&1 |
+        tee "$log"
+      # When the git command it runs fails, Gitleaks only logs the error.
+      if grep -qE '\b(ERR|FTL)\b' "$log"; then
+        echo "refusing to pass: Gitleaks logged an error" >&2
+        exit 1
+      fi
+    }
     for fmt in json sarif; do
-      gitleaks dir . --config "$conf" --no-banner --exit-code 0 \
-        --report-format "$fmt" --report-path "$RESULTS/gitleaks.$fmt"
+      run_gitleaks dir . --report-format "$fmt" --report-path "$RESULTS/gitleaks.$fmt"
     done
     # The working-tree scan can't see a secret that was added and deleted in the same PR.
     # Scanning the commits in the range does.
     if [ -n "$HISTORY_RANGE" ]; then
-      gitleaks git . --config "$conf" --no-banner --exit-code 0 --log-opts "$HISTORY_RANGE" \
+      count="$(git rev-list --count "$HISTORY_RANGE" --)" # fails if either end is unknown
+      if [ "$count" -eq 0 ]; then
+        echo "refusing to pass: no commits in $HISTORY_RANGE" >&2
+        exit 1
+      fi
+      # -m: also show what a merge commit changed. --text: a .gitattributes file can't hide a diff.
+      run_gitleaks git . --log-opts "-m --text $HISTORY_RANGE" \
         --report-format json --report-path "$RESULTS/gitleaks-history.json"
     fi
     ;;
