@@ -23,42 +23,68 @@ The policy also rewrites tags to digests (`mutateDigest`), so what was verified 
 it covers init and ephemeral containers, not just the main one. `failurePolicy: Fail` means that
 if verification can't run, the pod is denied, not let through.
 
+## One signature format for both signers
+
+Cosign has two formats: the older one, and the "bundle" that Cosign v3 writes by default. Kyverno 1.20 looks
+for bundles first. If an image has one, it checks only the bundles and ignores everything in the older format.
+
+The SLSA generator (`v2.1.0`, which uses Cosign 2.2.3) writes the older format. With our signature in the new
+one, Kyverno would find the signature but not the provenance, and refuse a correctly signed image. So
+[`build-image.yml`](../.github/workflows/build-image.yml) signs in the older format too, with
+`--new-bundle-format=false --use-signing-config=false`.
+
+**Limit:** Cosign has deprecated both options and plans to support only bundles. Cosign is pinned, so nothing
+breaks by itself, but it can't move to a version without them until the generator writes bundles, or Kyverno
+reads both formats on one image. The cluster test fails when Kyverno starts to do that.
+
 ## Kyverno API note
 
 Kyverno's older `ClusterPolicy` with `verifyImages` was deprecated in 1.19 and removed in 1.20.
 This policy uses its replacement, `ImageValidatingPolicy` (`policies.kyverno.io/v1`), written
 against the CRD and conformance tests of **Kyverno v1.20.0** (pinned in the test script).
 
-## Test it (about 3 minutes, needs Docker, kind and kubectl)
+## Test it (about 4 minutes, needs Docker, kind, kubectl, Cosign and jq)
 
 ```bash
 policy/test/run.sh
 ```
 
-It creates a throwaway kind cluster, installs Kyverno (checksum-verified), applies the policy and
-shows three things, using public images the policy is pointed at:
+It creates a throwaway kind cluster, installs Kyverno (checksum-verified), applies the policy and checks:
 
 1. an image **signed by the wrong identity is rejected**. `registry.k8s.io/pause` *is* signed, but
    by the Kubernetes release team, so the denial says "none of the expected identities matched";
 2. an image with **no signature at all is rejected** (`docker.io/library/busybox`, "no signatures found");
-3. an **image outside the policy is still admitted**.
+3. an **image outside the policy is still admitted**;
+4. an **image signed by this repository is admitted**. This only runs when `SIGNED_IMAGE` names one.
+   Otherwise the script prints `NOT RUN`;
+5. a **really signed stand-in is admitted**;
+6. the same stand-in, **signed in Cosign v3's default format, is rejected**.
 
 Each rejection is checked for the policy's own message *and* the specific reason, so the test
-can't pass because of an unrelated error. CI runs the same script
-(`policy-test.yml`) when the policy changes.
+can't pass because of an unrelated error.
+
+**Where the signed images come from.** Only `build-image.yml` on `main` can sign as this repository, so a pull
+request can't produce such an image:
+
+- **Case 4:** once `ENABLE_SIGNING` is on, the `admission` job in [`ci.yml`](../.github/workflows/ci.yml) runs
+  the test on every image that `main` has just signed.
+- **Cases 5 and 6:** the stand-in is Kyverno's own public image, copied to a local registry. Its provenance is
+  real, from the same generator at the same version as ours. The signature and the SBOM attestation are made
+  in the test, with the Cosign version and format of `build-image.yml`, but with a throwaway key. The copy of
+  the policy differs only in the images it covers, that key, and the source repository.
+
+[`policy-test.yml`](../.github/workflows/policy-test.yml) runs it when the policy, the test or the signing
+workflow changes.
 
 ## What is and isn't proven
 
 | Claim | Status |
 |---|---|
-| The policy matches Kyverno 1.20's CRD schema and its CEL parses | Checked offline |
 | Wrong-identity and unsigned covered images are rejected, an uncovered one admitted | Tested by `run.sh` / `policy-test.yml` |
-| A **correctly signed** image is admitted | **Not tested.** Signing is off while the repo is private |
-| The exact identity strings and the provenance `configSource.uri` match what the workflows really produce | **Not tested** until signing is enabled. Run the `cosign verify` commands in [signing.md](signing.md) once and compare |
-| Kyverno reads signatures written by Cosign v3 (the version pinned in `build-image.yml`) | **Unknown.** Cosign v3 changed its default signature format. Check at the first signed run; if it fails, pin an older Cosign for signing |
-
-The test script replaces the image glob with the two public test images, since our own package is
-private and unsigned. Everything else in the policy is tested as written.
+| Kyverno accepts a signature and SBOM made like ours, next to real provenance from our generator version | Tested with the stand-in |
+| The provenance signer's identity in the policy is right | Tested with the stand-in, which has provenance from that signer |
+| An image **signed by this repository** is admitted | **Not yet run.** Needs the first signed build. The `admission` job then checks it |
+| Our own signing identity and the provenance `configSource.uri` match what the workflows really produce | **Not yet run**, same reason |
 
 ## Production notes
 

@@ -20,7 +20,7 @@ only built, and what is only described.
 | A scanner silently stops working | CI runs the scanners on a deliberately vulnerable app and fails if a known finding goes missing | Tested |
 | A crashed scanner makes the gate pass | The gate always runs and fails unless every scanner succeeded; a weekly self-test crashes a scanner on purpose and checks that the gate fails | Tested |
 | Shipped image differs from scanned image | The pushed image is scanned by digest before it gets an SBOM or signature ([ADR 0002](adr/0002-scan-the-pushed-digest.md)) | Tested |
-| Unsigned or wrongly signed image runs in a cluster | A Kyverno admission policy checks two separate signers ([ADR 0003](adr/0003-two-signers-at-admission.md)) | Rejection paths tested; admission of a correctly signed image not yet |
+| Unsigned or wrongly signed image runs in a cluster | A Kyverno admission policy checks two separate signers ([ADR 0003](adr/0003-two-signers-at-admission.md)) | Rejection tested, and admission of a signed stand-in image; not yet run with our own signed image |
 | Secrets, over-privileged tokens, unpinned actions | Gitleaks (including commits a PR adds), least-privilege tokens, SHA-pinned actions and checksummed tool downloads | Built; secret detection tested, the rest not yet exercised |
 
 What it does **not** reduce: malicious or typosquatted packages (the scanners find known
@@ -56,9 +56,9 @@ These are estimates unless marked as observed. I have not run this at scale.
 - **193 findings and 0 blocking** on the image that ships (the fixed demo, scanned by digest):
   everything is reported, nothing that a developer could fix is left blocking.
 - The admission policy **rejects** an image signed by another identity and an image with no
-  signature, on a throwaway kind cluster in CI.
-- **Not yet proven:** admission of a correctly signed image, because signing is switched off
-  while the repository is private.
+  signature, and **admits** a really signed stand-in image, on a throwaway kind cluster in CI.
+- **Not yet proven:** admission of an image that this repository signed. It needs the first build with
+  signing switched on.
 
 ## Rollout summary
 

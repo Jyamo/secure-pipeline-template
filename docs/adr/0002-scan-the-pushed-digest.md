@@ -39,8 +39,8 @@ counts for the shipped artifact.
 
 - The digest that is signed is the digest that passed the gate. There is one image to reason
   about.
-- **Accepted downside: a failing image is already in the registry.** It is private and unsigned,
-  with no SBOM, and an unsigned image fails admission, but it exists. A registry cleanup policy
+- **Accepted downside: a failing image is already in the registry.** It is public, but unsigned
+  and without an SBOM. An unsigned image fails admission, but anyone can pull it. A registry cleanup policy
   for untagged or failed images is not built here.
 - **Accepted downside: the image is scanned twice** (pull request and publish), so CI spends more
   minutes, and the two scans can disagree because the base image moved. That disagreement is the

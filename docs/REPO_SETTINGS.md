@@ -17,14 +17,15 @@ These are admin actions that code can't make for you. Apply them once; each says
 
 **When a second maintainer joins:** raise required approvals to 1, turn on "Require review from Code Owners" (the `CODEOWNERS` file is already in place) and tick "Do not allow bypassing the above settings". Doing this solo would block your own merges, so it waits until review is possible.
 
-**Private repos:** branch protection rules and rulesets on a private repository need a paid plan (GitHub Pro or higher). On the free plan they are only available once the repo is public, so until then the rules above are not enforced.
+**Private repos:** branch protection rules and rulesets on a private repository need a paid plan (GitHub Pro or higher). On the free plan they are only available once the repo is public, so until then the rules above are not enforced. This repository is public, and its ruleset is on.
 
 Local one-time setup: `pip install pre-commit && pre-commit install` (Gitleaks runs on each commit).
 
 ## Signing switch
 
-`ENABLE_SIGNING` (Settings → Secrets and variables → Actions → Variables) is unset, so signing and
-provenance are off. See [signing.md](signing.md) before setting it.
+Signing and provenance are off unless the variable `ENABLE_SIGNING` (Settings → Secrets and variables →
+Actions → Variables) is `true`. See [signing.md](signing.md) before setting it: signatures are public and
+can't be deleted.
 
 ## If the first publish is denied
 

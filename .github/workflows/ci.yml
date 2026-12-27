@@ -120,3 +120,13 @@ jobs:
       registry-username: ${{ github.actor }}
     secrets:
       registry-password: ${{ secrets.GITHUB_TOKEN }}
+
+  # Would a cluster accept the image that was just signed? Same switch as signing.
+  admission:
+    needs: [publish, provenance]
+    if: ${{ vars.ENABLE_SIGNING == 'true' }}
+    uses: ./.github/workflows/policy-test.yml
+    permissions:
+      contents: read
+    with:
+      signed-image: ${{ needs.publish.outputs.image }}@${{ needs.publish.outputs.digest }}

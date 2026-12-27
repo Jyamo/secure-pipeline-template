@@ -1,5 +1,5 @@
-# Every change needs a review from the owner. Branch protection enforces this
-# ("Require review from Code Owners"). See docs/REPO_SETTINGS.md.
+# Every change should be reviewed by the owner. GitHub doesn't enforce this while there is one maintainer:
+# the ruleset for main requires no approvals. See docs/REPO_SETTINGS.md.
 *                       @Jyamo
 
 # Paths that change what the pipeline trusts get called out explicitly,

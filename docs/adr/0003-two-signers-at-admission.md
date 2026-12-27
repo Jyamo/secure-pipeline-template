@@ -1,8 +1,9 @@
 # 0003. Two signers at admission
 
-**Status:** Accepted. The policy is built and its rejection paths run on a kind cluster in CI.
-Admission of a correctly signed image has not been exercised, because signing is switched off
-(see [0004](0004-keyless-signing-via-github-oidc.md)).
+**Status:** Accepted. The policy is built and runs on a kind cluster in CI, where it rejects
+wrongly signed images and admits a really signed stand-in. Admission of this repository's own signed
+image has not yet run: it needs the first signed build
+([admission-policy.md](../admission-policy.md#what-is-and-isnt-proven)).
 
 ## Context
 
@@ -45,8 +46,10 @@ build steps cannot forge it. See [slsa.md](../slsa.md) for the level this suppor
   reads `configSource.uri` from the payload. Tightening it to also require the ref is a known
   next step.
 - **Accepted downside: brittle identity strings.** Renaming `build-image.yml` or the repository,
-  or moving the generator off `v2.1.0`, breaks admission until the policy is updated. The strings
-  are unconfirmed against a real signed run, and whether Kyverno reads Cosign v3's signature
-  format is unknown ([admission-policy.md](../admission-policy.md)).
+  or moving the generator off `v2.1.0`, breaks admission until the policy is updated. Our own
+  strings are unconfirmed until the first signed run.
+- **Accepted downside: both signers must use the same signature format.** The generator still uses
+  Cosign's older one, so our workflow has to use it too, although Cosign has deprecated it
+  ([admission-policy.md](../admission-policy.md#one-signature-format-for-both-signers)).
 - The generator must be referenced by tag, not SHA, so it is the one deliberate exception to SHA
   pinning.

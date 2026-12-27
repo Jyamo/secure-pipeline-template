@@ -1,15 +1,15 @@
 # Signing, SBOM attestation and provenance: how to switch them on
 
-**Status: OFF.** The pipeline builds, pushes and generates an SBOM on every push to `main`, but it
-does not sign or generate provenance until you turn it on.
+**Off by default.** Every push to `main` builds and pushes the image, scans it and creates an SBOM. It is
+signed, and gets provenance, only if the repository variable `ENABLE_SIGNING` is `true`.
 
-## Why it's off
+## Why it's a switch
 
 Keyless signing has no key to protect, which is the point. The price is that every signature is
 recorded in **Rekor, a public transparency log**. The entry includes the repository name and the
-workflow identity, and it can't be deleted. While this repo is private, switching it on would
-publish those details. SLSA provenance (`slsa-github-generator`) also refuses private repos unless
-you override it, for the same reason.
+workflow identity, and it can't be deleted. For this public repository that reveals nothing new. If you
+copy this template into a private repository, it would publish those details, and the SLSA generator
+refuses to run there unless you override it.
 
 ## What each piece does
 
@@ -33,22 +33,30 @@ SBOM, the signature and the attestation come after, so they only ever cover a di
 
     build -> push -> scan that digest -> gate -> SBOM -> (if enabled) sign that digest
 
-If the gate fails, the image is already in the registry (pushed, private) but unsigned, with no
+If the gate fails, the image is already in the registry, where anyone can pull it, but unsigned, with no
 SBOM and no provenance. An unsigned image is exactly what the [admission policy](admission-policy.md) refuses.
 
-## Turn it on (when you've decided the repo is public)
+## The signature format
 
-1. Make the repo public. Confirm you're happy for its name and workflow path to appear in Rekor.
-2. Change the **GHCR package visibility to public** (Profile → Packages → `demo-fixed` → Package
-   settings → Change visibility). Making the repo public does not change this. Anyone verifying
-   the signature has to be able to pull the image and its signature.
-3. Set the switch (no code change needed):
+Cosign v3 has a new default format. The SLSA generator still writes its provenance in the older one, and
+Kyverno 1.20 reads only the new one once an image has any signature in it. So `build-image.yml` signs with
+`--new-bundle-format=false --use-signing-config=false`, which keeps everything in the older format. More in
+[admission-policy.md](admission-policy.md#one-signature-format-for-both-signers).
+
+## Turn it on
+
+1. Check that the repository and the **GHCR package** are both public (Profile → Packages → `demo-fixed` →
+   Package settings → Change visibility). A public repository does not make its package public. Anyone
+   verifying the signature has to be able to pull the image and its signature.
+2. Set the switch (no code change needed):
 
    ```bash
    gh variable set ENABLE_SIGNING --body true --repo Jyamo/secure-pipeline-template
    ```
 
-4. Push to `main`. The `sign` and `provenance` jobs now run.
+3. Merge a pull request. Only a push to `main` publishes an image, so running the workflow by hand signs
+   nothing. The `sign`, `provenance` and `admission` jobs now run. `admission` starts the new image in a
+   throwaway cluster that enforces the policy as shipped.
 
 Turn it off again with `gh variable delete ENABLE_SIGNING`. Existing Rekor entries stay.
 
@@ -74,8 +82,8 @@ slsa-verifier verify-image "$IMAGE" \
 
 The two certificate identities (our workflow for the signature, the SLSA generator for
 provenance) are different, so an admission policy checks them as **separate rules**. That policy is in
-[`policy/`](../policy/kyverno-verify-images.yaml). I haven't run these commands yet, since signing is off, so treat the exact
-identity string as unverified until the first enabled run.
+[`policy/`](../policy/kyverno-verify-images.yaml). These commands had not been run when this was written, so treat the exact
+identity string as unverified until the first signed run.
 
 ## Permissions
 

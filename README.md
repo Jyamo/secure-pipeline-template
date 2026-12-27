@@ -25,11 +25,11 @@ This repo shows one way to close both gaps:
 
 ## How to run
 
-You need Docker, kind and kubectl for the cluster test; the scanners are optional locally (CI
+You need Docker, kind, kubectl, Cosign and jq for the cluster test; the scanners are optional locally (CI
 installs pinned versions).
 
 ```bash
-# Prove the admission policy rejects images signed by the wrong identity, and unsigned ones (about 3 minutes, throwaway kind cluster)
+# Prove what the admission policy rejects and admits (about 4 minutes, throwaway kind cluster)
 policy/test/run.sh
 ```
 
@@ -53,7 +53,7 @@ See [`docs/demo-script.md`](docs/demo-script.md) for a 3-minute walkthrough you 
 | A deliberately vulnerable app, and a CI job that fails if a scanner stops catching it | Flask sample | [`demo/vulnerable/`](demo/vulnerable/README.md) |
 | The same app fixed, passing the real gate | | [`demo/fixed/`](demo/fixed/README.md) |
 | Build and push by digest, scan that digest, then SBOM | Docker, Trivy, Syft (CycloneDX) | [`build-image.yml`](.github/workflows/build-image.yml) |
-| Keyless signing, SBOM attestation, SLSA provenance: **built but switched off** until the repo is public | Cosign, slsa-github-generator | [how to enable](docs/signing.md), [SLSA level I claim](docs/slsa.md) |
+| Keyless signing, SBOM attestation, SLSA provenance: built, **off unless `ENABLE_SIGNING` is set** | Cosign, slsa-github-generator | [how to enable](docs/signing.md), [SLSA level I claim](docs/slsa.md) |
 | Admission policy: two separate identity checks, tested on a local cluster | Kyverno 1.20 on kind | [`policy/`](policy/kyverno-verify-images.yaml), [explained](docs/admission-policy.md) |
 | VEX and a sample product-security advisory | OpenVEX, CSAF 2.0 | [`supply-chain/`](supply-chain/vex.openvex.json), [`docs/examples/`](docs/examples/csaf-advisory.json), [notes](docs/vex-and-advisories.md) |
 | Repo hardening: CODEOWNERS, Dependabot with cooldown, pinned actions, least-privilege tokens, Scorecard | GitHub features, OpenSSF Scorecard | [settings checklist](docs/REPO_SETTINGS.md) |
@@ -83,8 +83,11 @@ These are mappings of intent, written by me, not an audit or a compliance claim.
   version and checksum. That is less to trust, but Dependabot can't bump them. Python packages are installed
   with hashes, dependencies included, and Dependabot can bump those.
 - **A patch layer in the image** (`apt-get upgrade`) keeps it patched at the cost of reproducible builds.
-- **Signing is off until the repo is public**, because keyless signing writes to the public Rekor log.
-  So the verified-admission path is designed and policy-tested for rejection, not yet proven end to end.
+- **Signing is a deliberate switch**, because keyless signing writes to the public Rekor log for good. The
+  admission policy admits a really signed stand-in image in CI. Admission of this repo's own signed image
+  has not yet run: it needs the first signed build ([what is and isn't proven](docs/admission-policy.md#what-is-and-isnt-proven)).
+- **Images are signed in Cosign's older format**, because the SLSA generator still uses it and Kyverno can't
+  read both on one image. Cosign plans to drop it, so this has to change when the generator moves on.
 - **Local Semgrep rules** keep the "known finding is caught" assertion deterministic; the real-repo
   scan also uses the public `p/python` ruleset.
 
@@ -107,7 +110,7 @@ Built from scratch on personal time with open-source tools. Not affiliated with,
 
 ## Architecture decisions and risk
 
-- [Architecture decision records](docs/adr/README.md): why the gate blocks only high-confidence fixable findings, why the pushed digest is scanned, why two signers are checked at admission, and why signing is keyless (and off while private). Each names the downside I accepted.
+- [Architecture decision records](docs/adr/README.md): why the gate blocks only high-confidence fixable findings, why the pushed digest is scanned, why two signers are checked at admission, and why signing is keyless (and a deliberate switch). Each names the downside I accepted.
 - [Threat model of the pipeline itself](docs/threat-model.md): what could make the pipeline report "safe" wrongly, which controls exist, and which are tested, only built, or only described.
 - [CISO brief](docs/ciso-brief.md): one page on what this reduces, what it costs and what it proves.
 - [Rollout playbook](docs/rollout-playbook.md): adopting it across hundreds of repositories, report-only first, with central policy and expiring exceptions.
@@ -121,6 +124,7 @@ Problems found while building this, and what changed. Each links to the evidence
 - **A skipped required check counts as passing.** A crashed scanner would have skipped the gate and left the check green. The gate now always runs and fails unless every scanner succeeded, and [`gate-selftest.yml`](.github/workflows/gate-selftest.yml) crashes a scanner on purpose to prove it ([gate policy](docs/gate-policy.md#the-gate-tests-its-own-fail-closed-logic)).
 - **The signed image wasn't the scanned image.** The first design scanned one build and pushed a second, and `apt-get upgrade` means rebuilds can differ. The publish job now scans the pushed digest before any SBOM or signature, and a structure test fails if that order changes ([ADR 0002](docs/adr/0002-scan-the-pushed-digest.md), [`test_build_image_order.py`](tests/test_build_image_order.py)).
 - **A policy test passed for the wrong reason.** The first "unsigned image" in the admission test was signed by another identity, so it proved a wrong-identity rejection. The test now covers both cases and asserts the specific rejection reason for each ([admission policy](docs/admission-policy.md)).
+- **A correctly signed image would have been refused.** Cosign v3 and the SLSA generator store signatures in different formats, and Kyverno ignores the older one as soon as an image has the newer one. Nothing showed this while only rejections were tested. The workflow now signs in the older format, and the cluster test admits a really signed image ([admission policy](docs/admission-policy.md#one-signature-format-for-both-signers)).
 
 ## How this was built
 
