@@ -12,7 +12,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 COPY app.py config.py ./
 # FIX (was running as root): a fixed, numeric, non-root user. Numeric so Kubernetes
 # runAsNonRoot checks can verify it.

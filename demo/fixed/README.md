@@ -15,7 +15,7 @@ folder, and it must pass.
 ## Run the tests
 
 ```bash
-pip install -r requirements.txt && python3 -m unittest -v
+pip install --require-hashes -r requirements.txt && python3 -m unittest -v
 ```
 
 ## Honest note on the patch layer

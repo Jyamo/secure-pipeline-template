@@ -39,7 +39,7 @@ jobs:
       - run: python3 -m unittest discover tests -v
       - name: Test the fixed demo app
         run: |
-          pip install -r demo/fixed/requirements.txt
+          pip install --require-hashes -r demo/fixed/requirements.txt
           python3 -m unittest discover -s demo/fixed -v
 
   # Gate this repo's own code. The deliberately vulnerable demo is excluded, so main stays green.
@@ -102,8 +102,7 @@ jobs:
       sign: ${{ vars.ENABLE_SIGNING == 'true' }}
 
   # SLSA build provenance, from the official generator. Same switch as signing: it also writes to
-  # public Rekor. The generator must be referenced by tag, not by SHA (its docs and its own
-  # verification require this), so it is the one deliberate exception to SHA pinning.
+  # public Rekor.
   provenance:
     needs: publish
     if: ${{ vars.ENABLE_SIGNING == 'true' }}
@@ -111,6 +110,9 @@ jobs:
       actions: read
       id-token: write
       packages: write
+    # Must be a full version tag, not a commit SHA. The generator requires it, because slsa-verifier
+    # checks the tag: https://github.com/slsa-framework/slsa-github-generator/tree/v2.1.0#readme
+    # This is the one accepted exception to SHA pinning (docs/threat-model.md).
     uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0
     with:
       image: ${{ needs.publish.outputs.image }}

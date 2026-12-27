@@ -1,0 +1,7 @@
+# Semgrep pins mcp==1.29.0, which has CVE-2026-115563 (HIGH, fixed in 1.30.0). Only `semgrep mcp` uses it,
+# not the scans, so the fixed version is used instead. Because the two disagree, requirements.txt has to be
+# installed with --no-deps (it lists every dependency). Drop this once Semgrep allows a fixed version.
+#
+# Edit this file, then run this in the same folder to update requirements.txt:
+#   echo mcp==1.30.0 | uv pip compile --python-version 3.12 --generate-hashes --override - requirements.in -o requirements.txt
+semgrep==1.189.0
