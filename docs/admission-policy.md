@@ -43,7 +43,7 @@ Kyverno's older `ClusterPolicy` with `verifyImages` was deprecated in 1.19 and r
 This policy uses its replacement, `ImageValidatingPolicy` (`policies.kyverno.io/v1`), written
 against the CRD and conformance tests of **Kyverno v1.20.0** (pinned in the test script).
 
-## Test it (about 4 minutes, needs Docker, kind, kubectl, Cosign and jq)
+## Test it (about 5 minutes, needs Docker, kind, kubectl, Cosign and jq)
 
 ```bash
 policy/test/run.sh
@@ -58,7 +58,9 @@ It creates a throwaway kind cluster, installs Kyverno (checksum-verified), appli
 4. an **image signed by this repository is admitted**. This only runs when `SIGNED_IMAGE` names one.
    Otherwise the script prints `NOT RUN`;
 5. a **really signed stand-in is admitted**;
-6. the same stand-in, **signed in Cosign v3's default format, is rejected**.
+6. the same stand-in, **signed in Cosign v3's default format, is rejected**;
+7. an image whose **provenance has the wrong signer is rejected** ("none of the expected identities matched");
+8. an image whose **provenance names another repository is rejected**.
 
 Each rejection is checked for the policy's own message *and* the specific reason, so the test
 can't pass because of an unrelated error.
@@ -72,6 +74,9 @@ request can't produce such an image:
   real, from the same generator at the same version as ours. The signature and the SBOM attestation are made
   in the test, with the Cosign version and format of `build-image.yml`, but with a throwaway key. The copy of
   the policy differs only in the images it covers, that key, and the source repository.
+- **Case 7:** an older Kyverno image, treated the same way. Its provenance is real and names the right source, but
+  it was signed by an older version of the generator (`v2.0.0`), so only the signer is wrong.
+- **Case 8:** the image from case 5, but the copy of the policy keeps our source check as shipped.
 
 [`policy-test.yml`](../.github/workflows/policy-test.yml) runs it when the policy, the test or the signing
 workflow changes.
@@ -85,7 +90,7 @@ workflow changes.
 | The provenance signer's identity in the policy is right | Tested with the stand-in, which has provenance from that signer |
 | An image **signed by this repository** is admitted | **Proven on every signed `main` build** by the [`admission` job](../.github/workflows/ci.yml) ([runs](https://github.com/Jyamo/secure-pipeline-template/actions/workflows/ci.yml?query=branch%3Amain)) |
 | Our own signing identity and the provenance `configSource.uri` match what the workflows really produce | Proven by the same job: the policy as shipped would refuse the image otherwise |
-| Provenance from another signer, or naming another repository, is rejected | **Not tested.** The test only covers provenance that Kyverno can't find (case 6) |
+| Provenance from another signer, or naming another repository, is rejected | Tested with cases 7 and 8 |
 
 **Limit:** the `admission` job runs after the image is published and signed. If it fails, the run turns red, but
 the image is already in the registry.
