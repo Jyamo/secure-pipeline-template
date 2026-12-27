@@ -10,6 +10,7 @@ These are admin actions that code can't make for you. Apply them once; each says
 | Workflow permissions: **Read repository contents** | Settings → Actions → General | Default-deny tokens; each job asks for more explicitly |
 | Disable "Allow GitHub Actions to create and approve pull requests" | same page | A workflow can't approve its own PR |
 | Dependabot alerts + security updates; secret scanning + push protection | Settings → Code security | Free on public repos; on private repos some need GitHub Advanced Security |
+| Dismiss Dependabot alerts for `demo/vulnerable` as **Risk is tolerable to this project**, with the comment "used in tests" | Security → Dependabot | The old packages there are on purpose. [`dependabot.yml`](../.github/dependabot.yml) stops the pull requests, not the alerts. Dependabot has no "used in tests" reason, unlike secret scanning |
 | Private vulnerability reporting | Settings → Code security | Gives `SECURITY.md` a working channel |
 | Vigilant mode | Profile → Settings → SSH and GPG keys | Marks unsigned commits as unverified |
 | Topics, description, social preview image | Settings → General | Discoverability (set when going public) |
