@@ -1,7 +1,7 @@
 # SLSA: the level I can defend
 
 **Short answer: Build Level 2 today in design, with Level 3 properties for the provenance itself.
-I claim L2, not L3, and nothing is verifiable until signing is switched on** (see
+I claim L2, not L3, and only images built with signing switched on can be verified** (see
 [signing.md](signing.md)).
 
 ## What the levels need (SLSA v1.0, Build track)

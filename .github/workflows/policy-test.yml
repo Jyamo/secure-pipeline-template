@@ -1,6 +1,7 @@
-# Runs the admission policy against a throwaway kind cluster. Only when the policy or this test
-# changes (path filter), so it isn't a required check: a required check that doesn't always run
-# would block unrelated PRs. It runs on main too.
+# Runs the admission policy against a throwaway kind cluster. On its own, it runs only when the policy,
+# this test or the signing workflow changes (path filter), so it isn't a required check: a required
+# check that doesn't always run would block unrelated PRs. Once signing is on, ci.yml also calls it for
+# each image it has just signed.
 name: policy-test
 
 on:
@@ -9,12 +10,25 @@ on:
     paths:
       - policy/**
       - .github/workflows/policy-test.yml
+      - .github/workflows/build-image.yml
   push:
     branches: [main]
     paths:
       - policy/**
       - .github/workflows/policy-test.yml
+      - .github/workflows/build-image.yml
   workflow_dispatch:
+    inputs:
+      signed-image:
+        description: "A demo-fixed image with its digest, signed by this repo (optional)"
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      signed-image:
+        description: A demo-fixed image with its digest, signed by this repo
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -37,5 +51,16 @@ jobs:
           echo "${SHA256}  kind" | sha256sum --check --strict -
           chmod +x kind && mkdir -p "$RUNNER_TEMP/bin" && mv kind "$RUNNER_TEMP/bin/"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # Same pin as build-image.yml (tests/test_pins.py checks).
+      - name: Install Cosign
+        env:
+          VERSION: v3.1.6
+          SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+        run: |
+          curl -fsSL -o cosign "https://github.com/sigstore/cosign/releases/download/${VERSION}/cosign-linux-amd64"
+          echo "${SHA256}  cosign" | sha256sum --check --strict -
+          chmod +x cosign && mv cosign "$RUNNER_TEMP/bin/"
       - name: Admission policy test
+        env:
+          SIGNED_IMAGE: ${{ inputs.signed-image }}
         run: policy/test/run.sh

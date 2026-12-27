@@ -1,7 +1,6 @@
 # 0004. Keyless signing via GitHub OIDC
 
-**Status:** Accepted. Built, and **switched off while the repository is private**
-(`ENABLE_SIGNING` is unset).
+**Status:** Accepted. Built, and **off unless the repository variable `ENABLE_SIGNING` is `true`**.
 
 ## Context
 
@@ -34,15 +33,14 @@ workflow, which branch), not a key. See [signing.md](../signing.md).
 - No signing key exists to steal or rotate, and the signature is bound to a specific workflow
   run.
 - **Accepted downside: public Rekor.** Every signature publishes the repository name and the
-  workflow path, permanently. It can't be deleted afterwards. That is why signing is **off while
-  the repo is private**: switching it on would publish those details. The same applies to the SLSA
-  generator, which refuses private repositories by default. Turning it on is a deliberate step
-  taken when the repo is public ([steps in signing.md](../signing.md)).
+  workflow path, permanently. It can't be deleted afterwards. That is why signing is a
+  **deliberate switch**. It reveals nothing new about this public repository, but it would about a private
+  copy of it. The SLSA generator refuses private repositories by default
+  ([steps in signing.md](../signing.md)).
 - **Accepted downside: dependency on public Sigstore services** (Fulcio, Rekor, the trust root).
   An outage blocks signing and online verification. Enterprises that can't accept this run their
   own Sigstore instance or use a KMS key.
-- Verification depends on workflow identity strings that are unconfirmed until the first enabled
+- Verification depends on workflow identity strings that are unconfirmed until the first signed
   run.
-- Until signing is on, the supply-chain half of the pipeline is built but not demonstrated: the
-  admission test proves that unsigned and wrongly-signed images are rejected, not that a correct
-  one is admitted.
+- Until the first signed run, admission is only demonstrated with a stand-in image, not with one that this
+  repository signed.

@@ -23,8 +23,8 @@ BOXES = {
     "build": (1090, 310, 190, BH, "ship", ["Build + push image", "to GHCR, by digest"]),
     "scan":  (830, 310, BW, BH, "ship", ["Scan the pushed digest", "Trivy + gate-policy.json", "(fails before sign)"]),
     "sbom":  (570, 310, BW, BH, "ship", ["SBOM (Syft)", "CycloneDX, saved as artifact"]),
-    "sign":  (310, 310, BW, BH, "gated", ["Cosign keyless sign", "+ SBOM attestation", "OFF until repo is public"]),
-    "slsa":  (50, 310, BW, BH, "gated", ["SLSA provenance", "slsa-github-generator", "OFF until repo is public"]),
+    "sign":  (310, 310, BW, BH, "gated", ["Cosign keyless sign", "+ SBOM attestation", "ON if ENABLE_SIGNING is set"]),
+    "slsa":  (50, 310, BW, BH, "gated", ["SLSA provenance", "slsa-github-generator", "ON if ENABLE_SIGNING is set"]),
     "sigstore": (310, 195, BW, 60, "ext", ["Sigstore", "Fulcio identity + public Rekor log"]),
     "reg":   (50, 490, BW, BH, "ship", ["GHCR package", "image + signature +", "provenance + SBOM"]),
     "kyv":   (330, 480, 330, 104, "cluster", ["Kyverno admission policy", "Check 1: signed by build-image.yml@main", "Check 2: provenance signed by", "slsa-github-generator, from this repo"]),
@@ -48,7 +48,7 @@ COLORS = {  # fill, stroke
 }
 TITLE = "secure-pipeline-template: from pull request to a verified running image"
 BYLINE = "secure-pipeline-template \u00b7 James Musiitwa \u00b7 Apache-2.0"
-NOTE = "Dashed amber = built but switched off (keyless signing writes to the public Rekor log). Reference implementation, not a product."
+NOTE = "Dashed amber = off by default (keyless signing writes to the public Rekor log). Reference implementation, not a product."
 
 
 def centre(b):

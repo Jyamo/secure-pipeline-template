@@ -74,7 +74,7 @@ class DigestScanComesBeforeSbomAndSigning(unittest.TestCase):
     def test_sign_job_runs_only_after_build_and_signs_the_same_digest(self):
         sign = self.jobs["sign"]
         self.assertRegex(sign, r"(?m)^    needs: build\s*$", "the sign job must need the build job (and so its gate)")
-        self.assertRegex(sign, r"cosign sign --yes \"\$REF\"")
+        self.assertRegex(sign, r"cosign sign --yes --new-bundle-format=false --use-signing-config=false \"\$REF\"\n")
         self.assertIn("REF: ${{ needs.build.outputs.image }}@${{ needs.build.outputs.digest }}", sign)
 
     def test_sbom_and_signature_use_the_digest_that_was_pushed(self):

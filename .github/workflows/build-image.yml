@@ -2,8 +2,7 @@
 # sign it and attach the SBOM as a signed attestation.
 #
 # Signing is OFF by default. Keyless signing writes the repository name and workflow identity to
-# the PUBLIC Rekor transparency log, and it can't be taken back. Turn it on only when the repo is
-# public and you've decided that's fine: see docs/signing.md.
+# the PUBLIC Rekor transparency log, and it can't be taken back. See docs/signing.md.
 name: build-image
 
 on:
@@ -153,6 +152,10 @@ jobs:
       - name: Sign the image and attest the SBOM
         env:
           REF: ${{ needs.build.outputs.image }}@${{ needs.build.outputs.digest }}
+        # The two format options keep Cosign's older format. The SLSA generator writes its provenance in
+        # that format, and Kyverno ignores it once an image has anything in Cosign v3's default format,
+        # so it would reject a correctly signed image. policy/test/run.sh tests both.
         run: |
-          cosign sign --yes "$REF"
-          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$REF"
+          cosign sign --yes --new-bundle-format=false --use-signing-config=false "$REF"
+          cosign attest --yes --new-bundle-format=false --use-signing-config=false \
+            --type cyclonedx --predicate sbom.cdx.json "$REF"
