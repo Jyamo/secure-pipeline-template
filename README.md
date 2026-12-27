@@ -80,7 +80,8 @@ These are mappings of intent, written by me, not an audit or a compliance claim.
 - **The PR runs its own copy of the policy.** A change could weaken `gate-policy.json` and rely on the
   weaker gate in the same PR. Today the defence is CODEOWNERS review ([details](docs/gate-policy.md)).
 - **Downloaded binaries instead of actions.** Trivy, Gitleaks, Syft, Cosign and kind are pinned by
-  version and checksum. That is less to trust, but Dependabot can't bump them.
+  version and checksum. That is less to trust, but Dependabot can't bump them. Python packages are installed
+  with hashes, dependencies included, and Dependabot can bump those.
 - **A patch layer in the image** (`apt-get upgrade`) keeps it patched at the cost of reproducible builds.
 - **Signing is off until the repo is public**, because keyless signing writes to the public Rekor log.
   So the verified-admission path is designed and policy-tested for rejection, not yet proven end to end.
@@ -93,7 +94,7 @@ These are mappings of intent, written by me, not an audit or a compliance claim.
 - Use Kyverno in audit mode first, with namespace exclusions and expiring exceptions, and run it highly available.
 - Scan on a schedule, not just on change, since new CVEs appear for unchanged code; feed results to a ticketing flow.
 - Move to a builder-based SLSA design so the build itself, not just the provenance, is isolated (Build L3).
-- Hash-pin the Python tools and gate on the whole git history on first adoption.
+- Gate on the whole git history on first adoption.
 - Sign and publish the VEX with each release, generated from triage records.
 
 ## What's next

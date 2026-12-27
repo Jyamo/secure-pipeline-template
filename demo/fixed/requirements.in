@@ -1,0 +1,7 @@
+# Edit this file, then run this in the same folder with Python 3.12 to update requirements.txt:
+#   pip-compile --generate-hashes --strip-extras --allow-unsafe requirements.in
+flask==3.1.3
+gunicorn==27.0.1
+# FIX: was requests==2.19.1 (CVE-2018-18074 and others). Not used by this tiny app; kept so the
+# before/after dependency fix is visible.
+requests==2.34.2
