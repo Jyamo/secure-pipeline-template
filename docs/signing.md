@@ -1,7 +1,7 @@
 # Signing, SBOM attestation and provenance: how to switch them on
 
 **Off by default.** Every push to `main` builds and pushes the image, scans it and creates an SBOM. It is
-signed, and gets provenance, only if the repository variable `ENABLE_SIGNING` is `true`.
+signed, and gets provenance, only if the repository variable `ENABLE_SIGNING` is `true`. In this repository it is.
 
 ## Why it's a switch
 
@@ -82,8 +82,9 @@ slsa-verifier verify-image "$IMAGE" \
 
 The two certificate identities (our workflow for the signature, the SLSA generator for
 provenance) are different, so an admission policy checks them as **separate rules**. That policy is in
-[`policy/`](../policy/kyverno-verify-images.yaml). These commands had not been run when this was written, so treat the exact
-identity string as unverified until the first signed run.
+[`policy/`](../policy/kyverno-verify-images.yaml). The
+[`admission` job](../.github/workflows/ci.yml) checks both identities on every signed `main` build. CI doesn't run the
+commands above.
 
 ## Permissions
 

@@ -80,11 +80,15 @@ workflow changes.
 
 | Claim | Status |
 |---|---|
-| Wrong-identity and unsigned covered images are rejected, an uncovered one admitted | Tested by `run.sh` / `policy-test.yml` |
+| Wrong-identity and unsigned covered images are rejected, an uncovered one admitted | Tested by `run.sh`, in `policy-test.yml` and in the `admission` job |
 | Kyverno accepts a signature and SBOM made like ours, next to real provenance from our generator version | Tested with the stand-in |
 | The provenance signer's identity in the policy is right | Tested with the stand-in, which has provenance from that signer |
-| An image **signed by this repository** is admitted | **Not yet run.** Needs the first signed build. The `admission` job then checks it |
-| Our own signing identity and the provenance `configSource.uri` match what the workflows really produce | **Not yet run**, same reason |
+| An image **signed by this repository** is admitted | **Proven on every signed `main` build** by the [`admission` job](../.github/workflows/ci.yml) ([runs](https://github.com/Jyamo/secure-pipeline-template/actions/workflows/ci.yml?query=branch%3Amain)) |
+| Our own signing identity and the provenance `configSource.uri` match what the workflows really produce | Proven by the same job: the policy as shipped would refuse the image otherwise |
+| Provenance from another signer, or naming another repository, is rejected | **Not tested.** The test only covers provenance that Kyverno can't find (case 6) |
+
+**Limit:** the `admission` job runs after the image is published and signed. If it fails, the run turns red, but
+the image is already in the registry.
 
 ## Production notes
 

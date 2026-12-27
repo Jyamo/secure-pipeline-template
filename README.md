@@ -53,7 +53,7 @@ See [`docs/demo-script.md`](docs/demo-script.md) for a 3-minute walkthrough you 
 | A deliberately vulnerable app, and a CI job that fails if a scanner stops catching it | Flask sample | [`demo/vulnerable/`](demo/vulnerable/README.md) |
 | The same app fixed, passing the real gate | | [`demo/fixed/`](demo/fixed/README.md) |
 | Build and push by digest, scan that digest, then SBOM | Docker, Trivy, Syft (CycloneDX) | [`build-image.yml`](.github/workflows/build-image.yml) |
-| Keyless signing, SBOM attestation, SLSA provenance: built, **off unless `ENABLE_SIGNING` is set** | Cosign, slsa-github-generator | [how to enable](docs/signing.md), [SLSA level I claim](docs/slsa.md) |
+| Keyless signing, SBOM attestation, SLSA provenance: on in this repo, **off by default in a copy** (`ENABLE_SIGNING`) | Cosign, slsa-github-generator | [how to enable](docs/signing.md), [SLSA level I claim](docs/slsa.md) |
 | Admission policy: two separate identity checks, tested on a local cluster | Kyverno 1.20 on kind | [`policy/`](policy/kyverno-verify-images.yaml), [explained](docs/admission-policy.md) |
 | VEX and a sample product-security advisory | OpenVEX, CSAF 2.0 | [`supply-chain/`](supply-chain/vex.openvex.json), [`docs/examples/`](docs/examples/csaf-advisory.json), [notes](docs/vex-and-advisories.md) |
 | Repo hardening: CODEOWNERS, Dependabot with cooldown, pinned actions, least-privilege tokens, Scorecard | GitHub features, OpenSSF Scorecard | [settings checklist](docs/REPO_SETTINGS.md) |
@@ -84,8 +84,8 @@ These are mappings of intent, written by me, not an audit or a compliance claim.
   with hashes, dependencies included, and Dependabot can bump those.
 - **A patch layer in the image** (`apt-get upgrade`) keeps it patched at the cost of reproducible builds.
 - **Signing is a deliberate switch**, because keyless signing writes to the public Rekor log for good. The
-  admission policy admits a really signed stand-in image in CI. Admission of this repo's own signed image
-  has not yet run: it needs the first signed build ([what is and isn't proven](docs/admission-policy.md#what-is-and-isnt-proven)).
+  [`admission` job](.github/workflows/ci.yml) proves on every signed `main` build that the policy admits the image just signed
+  ([what is and isn't proven](docs/admission-policy.md#what-is-and-isnt-proven)).
 - **Images are signed in Cosign's older format**, because the SLSA generator still uses it and Kyverno can't
   read both on one image. Cosign plans to drop it, so this has to change when the generator moves on.
 - **Local Semgrep rules** keep the "known finding is caught" assertion deterministic; the real-repo
