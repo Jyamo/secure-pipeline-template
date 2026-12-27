@@ -23,4 +23,4 @@ Gitleaks ignores AWS's documented example key (`AKIAIOSFODNN7EXAMPLE`) by design
 detectable documented example from another provider is used instead.
 
 Other places keep this folder out of the way: the repo scan excludes it, and Dependabot
-isn't pointed at it.
+is told to ignore it, so it doesn't open pull requests that fix the old packages.

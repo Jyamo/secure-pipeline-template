@@ -3,7 +3,7 @@
 # The 7-day cooldown waits a week after a release before proposing it, which gives time
 # for a compromised release to be noticed and pulled. Security updates ignore the cooldown.
 # demo/fixed is listed (its base image digest and dependencies should stay patched).
-# Not listed on purpose: demo/vulnerable (its old dependency is the point of the demo).
+# demo/vulnerable is listed only to be ignored (see the last entry).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -48,3 +48,15 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  # demo/vulnerable keeps old packages on purpose: CI fails if the scanners stop finding them, so
+  # Dependabot must not fix them. Leaving the folder out isn't enough, because security updates also
+  # cover folders that aren't listed, and `exclude-paths` only applies to version updates.
+  # `versions` is needed: for security updates, Dependabot skips a rule that has only a name.
+  # Don't add `target-branch` here: security updates would then ignore this entry.
+  - package-ecosystem: pip
+    directory: /demo/vulnerable
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        versions: [">= 0"]
