@@ -29,7 +29,7 @@ You need Docker, kind, kubectl, Cosign and jq for the cluster test; the scanners
 installs pinned versions).
 
 ```bash
-# Prove what the admission policy rejects and admits (about 4 minutes, throwaway kind cluster)
+# Prove what the admission policy rejects and admits (about 5 minutes, throwaway kind cluster)
 policy/test/run.sh
 ```
 

@@ -59,7 +59,7 @@ policy/test/run.sh
 
 **Expect:** the admission policy rejects an image signed by a different identity (message contains
 "none of the expected identities matched"), rejects an image with no signature ("no signatures
-found"), and admits an image outside the policy's scope and a really signed stand-in. The policy checks two different signing
+found"), rejects forged provenance, and admits an image outside the policy's scope and a really signed stand-in. The policy checks two different signing
 identities ([admission policy](admission-policy.md), [ADR 0003](adr/0003-two-signers-at-admission.md)).
 
 **Limit to state plainly:** the admitted image is a stand-in. Without `SIGNED_IMAGE`, the script prints
