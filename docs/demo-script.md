@@ -63,7 +63,8 @@ found"), and admits an image outside the policy's scope and a really signed stan
 identities ([admission policy](admission-policy.md), [ADR 0003](adr/0003-two-signers-at-admission.md)).
 
 **Limit to state plainly:** the admitted image is a stand-in. Without `SIGNED_IMAGE`, the script prints
-`NOT RUN` for an image that this repository signed ([signing.md](signing.md)).
+`NOT RUN` for an image that this repository signed. The [`admission` job](../.github/workflows/ci.yml) proves that
+case on every signed `main` build.
 
 ## 6. Close (about 10 s)
 

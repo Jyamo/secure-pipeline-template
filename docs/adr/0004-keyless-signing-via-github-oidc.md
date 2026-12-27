@@ -40,7 +40,5 @@ workflow, which branch), not a key. See [signing.md](../signing.md).
 - **Accepted downside: dependency on public Sigstore services** (Fulcio, Rekor, the trust root).
   An outage blocks signing and online verification. Enterprises that can't accept this run their
   own Sigstore instance or use a KMS key.
-- Verification depends on workflow identity strings that are unconfirmed until the first signed
-  run.
-- Until the first signed run, admission is only demonstrated with a stand-in image, not with one that this
-  repository signed.
+- Verification depends on exact workflow identity strings. The [`admission` job](../../.github/workflows/ci.yml)
+  proves on every signed `main` build that they match, by admitting the image just signed.

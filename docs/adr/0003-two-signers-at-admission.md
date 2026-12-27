@@ -1,8 +1,8 @@
 # 0003. Two signers at admission
 
 **Status:** Accepted. The policy is built and runs on a kind cluster in CI, where it rejects
-wrongly signed images and admits a really signed stand-in. Admission of this repository's own signed
-image has not yet run: it needs the first signed build
+wrongly signed images and admits a really signed stand-in. The [`admission` job](../../.github/workflows/ci.yml)
+proves on every signed `main` build that this repository's own image is admitted
 ([admission-policy.md](../admission-policy.md#what-is-and-isnt-proven)).
 
 ## Context
@@ -46,8 +46,8 @@ build steps cannot forge it. See [slsa.md](../slsa.md) for the level this suppor
   reads `configSource.uri` from the payload. Tightening it to also require the ref is a known
   next step.
 - **Accepted downside: brittle identity strings.** Renaming `build-image.yml` or the repository,
-  or moving the generator off `v2.1.0`, breaks admission until the policy is updated. Our own
-  strings are unconfirmed until the first signed run.
+  or moving the generator off `v2.1.0`, breaks admission until the policy is updated. The
+  `admission` job fails if the strings stop matching, but only after the image is published.
 - **Accepted downside: both signers must use the same signature format.** The generator still uses
   Cosign's older one, so our workflow has to use it too, although Cosign has deprecated it
   ([admission-policy.md](../admission-policy.md#one-signature-format-for-both-signers)).
