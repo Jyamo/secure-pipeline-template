@@ -4,4 +4,4 @@
 #
 # Edit this file, then run this in the same folder to update requirements.txt:
 #   echo mcp==1.30.0 | uv pip compile --python-version 3.12 --generate-hashes --override - requirements.in -o requirements.txt
-semgrep==1.189.0
+semgrep==1.190.0
